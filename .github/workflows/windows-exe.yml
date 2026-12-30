@@ -34,25 +34,22 @@ jobs:
             -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw64.cmake \
             -DTTT2_LAUNCHER_ONLY=ON -DTTT2_LAUNCHER_SDL=static
           cmake --build build-launcher-windows --parallel 4
-      - name: Test Windows launcher under Wine
+      - name: Package and test self-contained Windows EXE
         env:
           WINEDEBUG: -all
           WINEDLLOVERRIDES: winemenubuilder.exe=d
         run: |
-          mkdir -p "$RUNNER_TEMP/wine"
+          mkdir -p build-release "$RUNNER_TEMP/wine"
           export WINEPREFIX="$RUNNER_TEMP/wine/prefix"
           unset DISPLAY WAYLAND_DISPLAY
+          python launcher/windows/make_launcher_exe.py build-release/Golden_Fist_Launcher-x86_64.exe
           wineboot --init
           wineserver -w
           ctest --test-dir build-launcher-windows -L launcher --output-on-failure --timeout 900 --parallel 4
-          version=$(sed -n 's/^set(TTT2_LAUNCHER_VERSION \\([0-9.]*\\))$/\\1/p' launcher/builder/CMakeLists.txt)
+          version=$(sed -n 's/^set(TTT2_LAUNCHER_VERSION \([0-9.]*\))$/\1/p' launcher/builder/CMakeLists.txt)
           program=$(ls build-launcher-windows/launcher/ttt2-launcher.exe)
           cd launcher/windows
           python test_launcher_exe.py "../../$program" "$version" ../../build-release/Golden_Fist_Launcher-x86_64.exe
-      - name: Package self-contained Windows EXE
-        run: |
-          mkdir -p build-release
-          python launcher/windows/make_launcher_exe.py build-release/Golden_Fist_Launcher-x86_64.exe
       - name: Upload Windows EXE
         uses: actions/upload-artifact@v7
         with:
