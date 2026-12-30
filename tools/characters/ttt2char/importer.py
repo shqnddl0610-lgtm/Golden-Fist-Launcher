@@ -190,7 +190,7 @@ class Phases:
 
 
 def run(name, tekken7, movesets, game, out=None, log=print, make_shared=True, files=FILES, tekken8=None, outfits=True,
-        tekken3=None, look3ds=None, progress=None):
+        tekken3=None, look3ds=None, progress=None, slot_override=None):
     """Imports fighter `name`; returns the pack's folder. movesets: the folder of the fighter's saved movesets
     (Tekken 7: the .tkmvst files; Tekken 8: tekken8/autodump.py's, None: its MOVESETS). make_shared: also remake what
     the packs share (shared/; an import of several fighters makes it once, after the last). files: the folder of the
@@ -202,11 +202,13 @@ def run(name, tekken7, movesets, game, out=None, log=print, make_shared=True, fi
     image giving a Tekken 3 fighter its other look (the definition's LOOK_3DS: tekken3/look3ds.py), or None.
     progress(done, total, part[, at, of]): how far it is, as it goes (Phases), or None."""
     if game_of(definition(name)) == 'tekken3':
+        if slot_override is not None:
+            raise InputError('--slot is not supported for Tekken 3 fighters')
         from .tekken3 import importer3
         return importer3.run(name, tekken3, game, out=out, log=log, make_shared=make_shared, tekken7=tekken7,
                              tekken8=tekken8, files=files, look3ds=look3ds, progress=progress)
     try:
-        return _run(name, tekken7, movesets, game, out, log, make_shared, files, tekken8, outfits, progress)
+        return _run(name, tekken7, movesets, game, out, log, make_shared, files, tekken8, outfits, progress, slot_override)
     except EncryptedError as error:
         raise _not_saved(error.args[0], name)
 
@@ -392,7 +394,7 @@ def phases_of(d, make_outfits, progress):
                   [('writing', 'writing', 3)])
 
 
-def _run(name, tekken7, movesets, game, out, log, make_shared, files, tekken8, make_outfits, progress=None):
+def _run(name, tekken7, movesets, game, out, log, make_shared, files, tekken8, make_outfits, progress=None, slot_override=None):
     d = definition(name)
     folder, open_source = _source(d, tekken7, tekken8, files)
     saved8 = None
@@ -416,10 +418,18 @@ def _run(name, tekken7, movesets, game, out, log, make_shared, files, tekken8, m
     if not archives.has(key_of(d.DONOR + '.xml')):
         raise InputError('%s has no %s files: is it the Wii U game\'s folder?' % (game, d.DONOR))
 
-    slot = pack.choose_slot(out, d.CODE)
+    slot = pack.choose_slot(out, d.CODE) if slot_override is None else slot_override
     if slot is None:
         raise InputError('the game has room for %d added fighters and %s holds them already: delete one\'s folder '
                          'first' % (pack.MAX_FIGHTERS, out))
+    if slot_override is not None:
+        if not 0 <= slot_override < pack.MAX_FIGHTERS:
+            raise InputError('--slot must be between 0 and %d' % (pack.MAX_FIGHTERS - 1))
+        occupied = next((p for k, p in pack.placed(pack.installed(out))
+                         if k == slot_override and p['code'] != d.CODE), None)
+        if occupied is not None:
+            raise InputError('slot %d is already used by %s; choose an empty slot' %
+                             (slot_override, occupied['code']))
     pack.target_of(out, d)          # (where the pack goes can take it: checked before the minute converting takes)
     place = pack.place(slot)
     rpx = _rpx(game)
