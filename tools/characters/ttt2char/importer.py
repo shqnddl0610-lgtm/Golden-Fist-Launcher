@@ -425,9 +425,8 @@ def _run(name, tekken7, movesets, game, out, log, make_shared, files, tekken8, m
     if slot_override is not None:
         if not 0 <= slot_override < pack.MAX_FIGHTERS:
             raise InputError('--slot must be between 0 and %d' % (pack.MAX_FIGHTERS - 1))
-        occupied = next((p for k, p in pack.placed(pack.installed(out))
-                         if k == slot_override and p['code'] != d.CODE), None)
-        if occupied is not None:
+        if pack.slot_conflict(out, d.CODE, slot_override):
+            occupied = next(p for k, p in pack.placed(pack.installed(out)) if k == slot_override)
             raise InputError('slot %d is already used by %s; choose an empty slot' %
                              (slot_override, occupied['code']))
     pack.target_of(out, d)          # (where the pack goes can take it: checked before the minute converting takes)
