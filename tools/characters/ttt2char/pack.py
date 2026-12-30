@@ -536,6 +536,11 @@ def places_of(packs):
     return out
 
 
+def slot_conflict(folder, code, slot):
+    """Whether another installed fighter is placed in slot; a fighter may keep or move its own pack there."""
+    return any(k == slot and p['code'] != code for k, p in placed(installed(folder)))
+
+
 def choose_slot(folder, code):
     """The place for a fighter being (re)imported: its pack's, else the first one no pack has; None when all are
     taken. (A write() killed between its renames is put right first: its earlier pack keeps its place.)"""

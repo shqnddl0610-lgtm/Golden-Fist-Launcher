@@ -188,6 +188,9 @@ def main():
     parser.add_argument('--out', metavar='FOLDER',
                         help='where character packs go (default: $TTT2_CHARACTERS, else '
                              '$XDG_DATA_HOME/ttt2/characters, else ~/.local/share/ttt2/characters)')
+    parser.add_argument('--slot', type=int, metavar='NUMBER',
+                        help='place the one fighter being added in this exact added-fighter slot (0-44); '
+                             'an occupied slot or multiple fighters are refused')
     parser.add_argument('--outfits', default='all', metavar='WHO',
                         help='whose preset outfits to make: all (the default), none, or names separated by commas '
                              '(they take most of an import\'s time; without them, the default costume only)')
@@ -230,6 +233,13 @@ def main():
             definition(fighter)
         except InputError as error:
             progress.fail(str(error))
+    if args.slot is not None:
+        if not 0 <= args.slot < 45:
+            parser.error('--slot must be between 0 and 44')
+        if args.all or len(fighters) != 1 or args.remove or args.export_file or args.import_file or args.only_shared:
+            parser.error('--slot is only for adding or updating exactly one named fighter')
+        if game_of(definition(fighters[0])) == 'tekken3':
+            parser.error('--slot is currently supported for Tekken 7 and Tekken 8 fighters, not Tekken 3')
     args.outfits = outfits_of(args.outfits, fighters, progress)
     # (--import: only when what the packs share is made again, once the file is known to be in order)
     if not args.remove and not args.export_file and not args.import_file:
@@ -390,10 +400,10 @@ def add(args, fighters, progress):
                                       progress=progress.of_step, **({'look3ds': look} if look else {}))
             elif fighter in tekken8_fighters:
                 target = importer.run(fighter, None, movesets8, game, out, make_shared=False, tekken8=tekken8,
-                                      outfits=outfits, progress=progress.of_step)
+                                      outfits=outfits, progress=progress.of_step, slot_override=args.slot)
             else:
                 target = importer.run(fighter, tekken7, movesets, game, out, make_shared=False, files=files_folder,
-                                      outfits=outfits, progress=progress.of_step)
+                                      outfits=outfits, progress=progress.of_step, slot_override=args.slot)
         except InputError as error:
             progress.fail(str(error))
         slot = int(pack.read_ini(os.path.join(target, 'character.ini')).get('slot', '0'))
