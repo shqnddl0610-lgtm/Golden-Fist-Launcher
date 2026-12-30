@@ -1,0 +1,61 @@
+name: Windows EXE (manual-slot branch)
+
+on:
+  push:
+    branches: [feature/manual-character-slots]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-exe:
+    name: Build and test Windows x64 launcher
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 60
+    steps:
+      - name: Install build dependencies
+        run: >-
+          pacman -Syu --noconfirm --needed git cmake ninja clang lld llvm perl gcc python
+          python-numpy python-pillow zstd zlib openssl openssl-3 vulkan-headers
+          vulkan-icd-loader sdl3 shaderc mingw-w64-gcc wine curl librsvg
+          libx11 libxext libxrandr libxcursor libxfixes libxi libxss libxtst
+          libxkbcommon wayland wayland-protocols libdecor libpulse pipewire
+          alsa-lib systemd-libs dbus mesa meson glslang expat
+      - uses: actions/checkout@v6
+      - name: Fetch pinned launcher and Windows dependencies
+        run: python tools/setup_deps.py --launcher --windows
+      - name: Build Windows launcher with MinGW-w64
+        run: |
+          cmake -S . -B build-launcher-windows -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE=cmake/toolchain-mingw64.cmake \
+            -DTTT2_LAUNCHER_ONLY=ON -DTTT2_LAUNCHER_SDL=static
+          cmake --build build-launcher-windows --parallel 4
+      - name: Test Windows launcher under Wine
+        env:
+          WINEDEBUG: -all
+          WINEDLLOVERRIDES: winemenubuilder.exe=d
+        run: |
+          mkdir -p "$RUNNER_TEMP/wine"
+          export WINEPREFIX="$RUNNER_TEMP/wine/prefix"
+          unset DISPLAY WAYLAND_DISPLAY
+          wineboot --init
+          wineserver -w
+          ctest --test-dir build-launcher-windows -L launcher --output-on-failure --timeout 900 --parallel 4
+          version=$(sed -n 's/^set(TTT2_LAUNCHER_VERSION \\([0-9.]*\\))$/\\1/p' launcher/builder/CMakeLists.txt)
+          program=$(ls build-launcher-windows/launcher/ttt2-launcher.exe)
+          cd launcher/windows
+          python test_launcher_exe.py "../../$program" "$version" ../../build-release/Golden_Fist_Launcher-x86_64.exe
+      - name: Package self-contained Windows EXE
+        run: |
+          mkdir -p build-release
+          python launcher/windows/make_launcher_exe.py build-release/Golden_Fist_Launcher-x86_64.exe
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v7
+        with:
+          name: Golden-Fist-Launcher-Windows-x64
+          path: build-release/Golden_Fist_Launcher-x86_64.exe
+          if-no-files-found: error
