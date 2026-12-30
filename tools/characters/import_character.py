@@ -189,7 +189,7 @@ def main():
                         help='where character packs go (default: $TTT2_CHARACTERS, else '
                              '$XDG_DATA_HOME/ttt2/characters, else ~/.local/share/ttt2/characters)')
     parser.add_argument('--slot', type=int, metavar='NUMBER',
-                        help='place the one fighter being added in this exact added-fighter slot (0-127); '
+                        help='place the one fighter being added in this exact added-fighter slot (0-44); '
                              'an occupied slot or multiple fighters are refused')
     parser.add_argument('--outfits', default='all', metavar='WHO',
                         help='whose preset outfits to make: all (the default), none, or names separated by commas '
@@ -223,13 +223,6 @@ def main():
     if not args.game and not args.export_file:
         parser.error('the following arguments are required: --game')
     fighters = (list(CHARACTERS) if args.export_file or args.import_file else everyone(args)) if args.all else list(dict.fromkeys(f.lower() for f in args.fighter))
-    if args.slot is not None:
-        if not 0 <= args.slot < 45:
-            parser.error('--slot must be between 0 and 44')
-        if args.all or len(fighters) != 1 or args.remove or args.export_file or args.import_file or args.only_shared:
-            parser.error('--slot is only for adding or updating exactly one named fighter')
-        if game_of(definition(fighters[0])) == 'tekken3':
-            parser.error('--slot is currently supported for Tekken 7 and Tekken 8 fighters, not Tekken 3')
     if not fighters and not args.only_shared:
         parser.error('name the fighters to %s, or --all' % ('remove' if args.remove else 'export' if args.export_file
                                                             else 'import' if args.import_file else 'add'))
@@ -240,6 +233,13 @@ def main():
             definition(fighter)
         except InputError as error:
             progress.fail(str(error))
+    if args.slot is not None:
+        if not 0 <= args.slot < 45:
+            parser.error('--slot must be between 0 and 44')
+        if args.all or len(fighters) != 1 or args.remove or args.export_file or args.import_file or args.only_shared:
+            parser.error('--slot is only for adding or updating exactly one named fighter')
+        if game_of(definition(fighters[0])) == 'tekken3':
+            parser.error('--slot is currently supported for Tekken 7 and Tekken 8 fighters, not Tekken 3')
     args.outfits = outfits_of(args.outfits, fighters, progress)
     # (--import: only when what the packs share is made again, once the file is known to be in order)
     if not args.remove and not args.export_file and not args.import_file:
