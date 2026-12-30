@@ -224,8 +224,8 @@ def main():
         parser.error('the following arguments are required: --game')
     fighters = (list(CHARACTERS) if args.export_file or args.import_file else everyone(args)) if args.all else list(dict.fromkeys(f.lower() for f in args.fighter))
     if args.slot is not None:
-        if not 0 <= args.slot < 128:
-            parser.error('--slot must be between 0 and 127')
+        if not 0 <= args.slot < 45:
+            parser.error('--slot must be between 0 and 44')
         if args.all or len(fighters) != 1 or args.remove or args.export_file or args.import_file or args.only_shared:
             parser.error('--slot is only for adding or updating exactly one named fighter')
         if game_of(definition(fighters[0])) == 'tekken3':
