@@ -208,6 +208,15 @@ class Places(unittest.TestCase):
             self.assertEqual(pack.places_of(pack.installed(d)), {'dnc': 0, 'kzm': 1})
 
 
+    def test_manual_slot_conflict_refuses_another_fighter_but_allows_same_code(self):
+        with tempfile.TemporaryDirectory() as d:
+            current_pack(d, KAZUMI, 3)
+            current_pack(d, CHLOE, 4)
+            self.assertTrue(pack.slot_conflict(d, 'elz', 3))
+            self.assertFalse(pack.slot_conflict(d, 'kzm', 3))
+            self.assertFalse(pack.slot_conflict(d, 'elz', 5))
+
+
 class Reimport(unittest.TestCase):
     def test_an_older_pack_is_replaced_whole_in_its_place(self):
         with tempfile.TemporaryDirectory() as d:
